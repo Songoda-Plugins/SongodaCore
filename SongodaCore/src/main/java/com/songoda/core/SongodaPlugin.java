@@ -763,15 +763,23 @@ public abstract class SongodaPlugin extends JavaPlugin {
     private void handleDatabaseError(Exception e, boolean printStackTrace) {
         this.emergencyStop = true;
         boolean h2ConversionFailure = e instanceof H2DatabaseUpgrade.H2ConversionException;
-        AdventureUtils.sendMessage(h2ConversionFailure
-                ? "§cH2 database conversion failed."
-                : "§cCould not connect to the database: " + e.getMessage(), Bukkit.getConsoleSender());
-        if (printStackTrace && !h2ConversionFailure) {
+        boolean h2AuthenticationFailure = e instanceof H2DatabaseUpgrade.H2AuthenticationException;
+        AdventureUtils.sendMessage(h2AuthenticationFailure
+                ? "§cThe configured username/password could not open the existing H2 database."
+                : h2ConversionFailure
+                        ? "§cH2 database conversion failed."
+                        : "§cCould not connect to the database: " + e.getMessage(), Bukkit.getConsoleSender());
+        if (printStackTrace && !h2ConversionFailure && !h2AuthenticationFailure) {
             e.printStackTrace();
         }
-        AdventureUtils.sendMessage(h2ConversionFailure
-                ? "§cThe original database was preserved. Check the converter connection and database credentials, then restart the server to retry."
-                : "§cPlease correctly set up your database connection in the database.yml file.", Bukkit.getConsoleSender());
+        AdventureUtils.sendMessage(h2AuthenticationFailure
+                ? "§eIf these are MariaDB/MySQL credentials, set Connection Settings.Type to MARIADB or MYSQL in database.yml. Otherwise restore the previous H2 credentials."
+                : h2ConversionFailure
+                        ? "§cThe original database was preserved. Check the converter connection and database credentials, then restart the server to retry."
+                        : "§cPlease correctly set up your database connection in the database.yml file.", Bukkit.getConsoleSender());
+        if (h2AuthenticationFailure) {
+            AdventureUtils.sendMessage("§aThe original database was preserved.", Bukkit.getConsoleSender());
+        }
         AdventureUtils.sendMessage("§cDisabling plugin...", Bukkit.getConsoleSender());
         SchedulerUtils.cancelAllTasks(this);
         HandlerList.unregisterAll(this);

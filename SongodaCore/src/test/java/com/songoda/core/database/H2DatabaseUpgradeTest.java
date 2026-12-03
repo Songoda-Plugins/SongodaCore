@@ -61,6 +61,60 @@ public class H2DatabaseUpgradeTest {
     }
 
     @Test
+    public void reportsWrongCredentialsWithoutTryingLegacyConversion() throws Exception {
+        Path folder = Files.createTempDirectory("songoda-h2-invalid-credentials");
+        Path databaseBase = folder.resolve("current");
+        Path databaseFile = Path.of(databaseBase + ".mv.db");
+        createDatabaseWithPassword(databaseBase, "correct-password");
+        AtomicBoolean converterCalled = new AtomicBoolean();
+
+        try {
+            H2DatabaseUpgrade.upgradeIfLegacy(databaseBase, "sa", "wrong-password", Logger.getLogger("test"),
+                    (source, converted, user, password) -> converterCalled.set(true));
+            fail("Expected invalid H2 credentials to be reported");
+        } catch (H2DatabaseUpgrade.H2AuthenticationException expected) {
+            assertTrue(expected.getMessage().contains("configured credentials"));
+        }
+
+        assertFalse(converterCalled.get());
+        assertTrue(Files.isRegularFile(databaseFile));
+        try (Connection connection = DriverManager.getConnection(databaseUrl(databaseBase), "sa", "correct-password");
+             Statement statement = connection.createStatement();
+             ResultSet result = statement.executeQuery("SELECT COUNT(*) FROM stacked_blocks")) {
+            assertTrue(result.next());
+        }
+    }
+
+    @Test
+    public void identifiesConverterCredentialRejectionAndPreservesLegacyDatabase() throws Exception {
+        Path folder = Files.createTempDirectory("songoda-h2-converter-invalid-credentials");
+        Path databaseBase = folder.resolve("legacy");
+        Path databaseFile = Path.of(databaseBase + ".mv.db");
+        try (var fixture = getClass().getResourceAsStream("/database/legacy-h2-1.4.200.mv.db")) {
+            if (fixture == null) {
+                throw new AssertionError("Missing H2 1.4.200 migration fixture");
+            }
+            Files.copy(fixture, databaseFile);
+        }
+        byte[] originalBytes = Files.readAllBytes(databaseFile);
+
+        try {
+            H2DatabaseUpgrade.upgradeIfLegacy(databaseBase, "sa", "wrong-password", Logger.getLogger("test"),
+                    (source, converted, user, password) -> {
+                        throw new java.io.IOException("HTTP 422: Wrong user name or password [28000]");
+                    });
+            fail("Expected converter credential rejection to be reported");
+        } catch (H2DatabaseUpgrade.H2AuthenticationException expected) {
+            assertTrue(expected.getMessage().contains("configured credentials"));
+        }
+
+        assertTrue(java.util.Arrays.equals(originalBytes, Files.readAllBytes(databaseFile)));
+        try (var files = Files.list(folder)) {
+            assertFalse(files.anyMatch(path -> path.getFileName().toString().contains("pre-v2")));
+        }
+    }
+
+    @Test
     public void skipsReadableDatabaseWhileAutoServerLockFileExists() throws Exception {
         Path folder = Files.createTempDirectory("songoda-h2-auto-server-database");
         Path databaseBase = folder.resolve("current");
@@ -115,6 +169,14 @@ public class H2DatabaseUpgradeTest {
             statement.execute("INSERT INTO stacked_blocks VALUES (17, 4)");
         } catch (java.sql.SQLException exception) {
             throw new java.io.IOException("Could not create converted database fixture", exception);
+        }
+    }
+
+    private static void createDatabaseWithPassword(Path databaseBase, String password) throws Exception {
+        try (Connection connection = DriverManager.getConnection(databaseUrl(databaseBase), "sa", "");
+             Statement statement = connection.createStatement()) {
+            statement.execute("ALTER USER SA SET PASSWORD '" + password + "'");
+            statement.execute("CREATE TABLE stacked_blocks (id BIGINT PRIMARY KEY, amount INT)");
         }
     }
 

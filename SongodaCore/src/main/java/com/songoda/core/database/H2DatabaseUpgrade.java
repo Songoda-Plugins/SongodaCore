@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
+import java.util.Locale;
 import java.util.Properties;
 import java.util.logging.Logger;
 
@@ -89,6 +90,10 @@ public final class H2DatabaseUpgrade {
             try {
                 converter.convert(databaseFile, convertedFile, username, password);
             } catch (IOException exception) {
+                if (isAuthenticationFailure(exception)) {
+                    logger.severe("Could not authenticate with the configured H2 database credentials.");
+                    throw new H2AuthenticationException(exception);
+                }
                 logger.severe("H2 database conversion failed.");
                 throw new H2ConversionException("Legacy H2 conversion failed.", exception);
             }
@@ -134,8 +139,14 @@ public final class H2DatabaseUpgrade {
         }
     }
 
+    public static final class H2AuthenticationException extends IOException {
+        public H2AuthenticationException(Throwable cause) {
+            super("The configured credentials could not open the existing H2 database.", cause);
+        }
+    }
+
     private static boolean isReadableByCurrentH2(Path databaseBasePath, String username, String password,
-                                                 boolean h2ServerModeEnabled) {
+                                                 boolean h2ServerModeEnabled) throws H2AuthenticationException {
         String url = h2FileUrl(databaseBasePath, h2ServerModeEnabled) + ";IFEXISTS=TRUE";
         try (Connection connection = openConnection(url, username, password)) {
             // H2 can defer reading the database catalog until metadata is requested. A successful
@@ -154,8 +165,37 @@ public final class H2DatabaseUpgrade {
             }
             return true;
         } catch (SQLException exception) {
+            if (isAuthenticationFailure(exception)) {
+                throw new H2AuthenticationException(exception);
+            }
             return false;
         }
+    }
+
+    private static boolean isAuthenticationFailure(Throwable exception) {
+        for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+            if (cause instanceof SQLException sqlException && "28000".equals(sqlException.getSQLState())) {
+                return true;
+            }
+            String message = cause.getMessage();
+            if (message == null) {
+                continue;
+            }
+            String normalizedMessage = message.toLowerCase(Locale.ROOT);
+            if (normalizedMessage.contains("28000")
+                    || normalizedMessage.contains("wrong user name or password")
+                    || normalizedMessage.contains("wrong username or password")
+                    || normalizedMessage.contains("invalid user name or password")
+                    || normalizedMessage.contains("invalid username or password")
+                    || normalizedMessage.contains("wrong password")
+                    || normalizedMessage.contains("invalid password")
+                    || normalizedMessage.contains("invalid credentials")
+                    || normalizedMessage.contains("authentication failed")
+                    || normalizedMessage.contains("authentication failure")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void validateConvertedDatabase(Path databaseBasePath, String username, String password,
