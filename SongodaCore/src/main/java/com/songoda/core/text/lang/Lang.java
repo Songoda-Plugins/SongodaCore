@@ -393,7 +393,8 @@ public class Lang implements ReloadHook {
         }
         if (component instanceof TranslatableComponent translatable) {
             try {
-                return GlobalTranslator.translator().translate(translatable, getPlayerLocale(player));
+                Component translated = GlobalTranslator.translator().translate(translatable, getPlayerLocale(player));
+                return translated == null ? Component.text(translatable.key()) : translated;
             } catch (Exception ignored) {
                 return Component.text(translatable.key());
             }
