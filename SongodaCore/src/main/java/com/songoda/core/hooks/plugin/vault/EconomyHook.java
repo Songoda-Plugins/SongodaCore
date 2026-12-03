@@ -12,12 +12,16 @@ public class EconomyHook {
     private static EconomyWrapper economy;
 
     public static void init() {
-        //Get service from bukkit
+        economy = null;
         try {
             RegisteredServiceProvider<Economy> economyService = SongodaPlugin.getInstance().getServer().getServicesManager().getRegistration(Economy.class);
+            if (economyService == null || economyService.getProvider() == null) {
+                SongodaPlugin.getInstance().getLogger().warning("No Vault economy provider is registered. Economy features will not work.");
+                return;
+            }
             economy = new EconomyWrapper(economyService.getProvider());
-        } catch (Throwable e) {
-            SongodaPlugin.getInstance().getLogger().warning("Vault not found! Economy features will not work.");
+        } catch (LinkageError | RuntimeException exception) {
+            SongodaPlugin.getInstance().getLogger().warning("Could not hook into the Vault economy provider: " + exception.getMessage());
         }
     }
 

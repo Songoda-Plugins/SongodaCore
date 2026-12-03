@@ -30,6 +30,8 @@
         <residence.api.version>6.0.2.3</residence.api.version>
         <luckperms.api.version>5.5</luckperms.api.version>
         <adventure.version>4.26.1</adventure.version>
+        <playerpoints.version>3.3.5</playerpoints.version>
+        <reserve.version>0.1.5.4</reserve.version>
         <vinject.version>2.0.3-SNAPSHOT</vinject.version>
         <maven.yaml.transformer.version>1.0.4</maven.yaml.transformer.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -101,6 +103,10 @@
             <id>codemc-repo</id>
             <url>https://repo.codemc.io/repository/maven-public/</url>
             <layout>default</layout>
+        </repository>
+        <repository>
+            <id>rosewood-repo</id>
+            <url>https://repo.rosewooddev.io/repository/public/</url>
         </repository>
         <repository>
             <id>bentoboxworld</id>
@@ -292,6 +298,20 @@
                 <groupId>org.betonquest</groupId>
                 <artifactId>betonquest</artifactId>
                 <version>3.0.2</version>
+                <scope>provided</scope>
+                <optional>true</optional>
+            </dependency>
+            <dependency>
+                <groupId>org.black_ixx</groupId>
+                <artifactId>playerpoints</artifactId>
+                <version>${playerpoints.version}</version>
+                <scope>provided</scope>
+                <optional>true</optional>
+            </dependency>
+            <dependency>
+                <groupId>net.tnemc</groupId>
+                <artifactId>Reserve</artifactId>
+                <version>${reserve.version}</version>
                 <scope>provided</scope>
                 <optional>true</optional>
             </dependency>

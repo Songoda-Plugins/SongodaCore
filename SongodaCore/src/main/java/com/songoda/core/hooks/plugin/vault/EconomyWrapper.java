@@ -3,6 +3,7 @@ package com.songoda.core.hooks.plugin.vault;
 import net.milkbowl.vault.economy.Economy;
 import net.milkbowl.vault.economy.EconomyResponse;
 import org.bukkit.OfflinePlayer;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 
@@ -42,6 +43,30 @@ public class EconomyWrapper {
 
     public EconomyResponse withdrawPlayer(OfflinePlayer offlinePlayer, double v) {
         return economy.withdrawPlayer(offlinePlayer, v);
+    }
+
+    /**
+     * Withdraws money from a player and reports whether the provider completed the transaction.
+     *
+     * @param offlinePlayer the player account
+     * @param amount the amount to withdraw
+     * @return true when the transaction succeeds
+     */
+    public boolean withdraw(@NotNull OfflinePlayer offlinePlayer, double amount) {
+        EconomyResponse response = economy.withdrawPlayer(offlinePlayer, amount);
+        return response != null && response.transactionSuccess();
+    }
+
+    /**
+     * Deposits money to a player and reports whether the provider completed the transaction.
+     *
+     * @param offlinePlayer the player account
+     * @param amount the amount to deposit
+     * @return true when the transaction succeeds
+     */
+    public boolean deposit(@NotNull OfflinePlayer offlinePlayer, double amount) {
+        EconomyResponse response = economy.depositPlayer(offlinePlayer, amount);
+        return response != null && response.transactionSuccess();
     }
 
     public boolean createPlayerAccount(OfflinePlayer offlinePlayer, String s) {
